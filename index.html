@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8" />
+<title>Glassmorphism School Timer</title>
+<style>
+/* Base */
+body{
+  margin:0;
+  background:#dbe7ff;
+  font-family:Arial, sans-serif;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  height:100vh;
+}
+.wrapper{
+  width:90%;
+  max-width:1300px;
+  display:grid;
+  grid-template-columns:1fr 3fr;
+  gap:20px;
+}
+/* Glass blocks */
+.glass{
+  backdrop-filter:blur(20px);
+  background:rgba(255,255,255,0.22);
+  border:1px solid rgba(255,255,255,0.35);
+  box-shadow:0 8px 30px rgba(0,0,0,0.1);
+  border-radius:20px;
+  padding:20px;
+}
+/* Left section */
+#bigClock{
+  font-size:60px;
+  font-weight:700;
+  text-align:center;
+  margin-bottom:25px;
+}
+.schedule{
+  font-size:20px;
+  line-height:32px;
+  margin-top:10px;
+}
+.highlight{
+  background:rgba(0,255,140,0.35);
+  padding:4px 8px;
+  border-radius:12px;
+}
+.breaking{
+  background:rgba(255,0,70,0.35);
+  padding:4px 8px;
+  border-radius:12px;
+}
+/* Right top progress */
+.progressBox{
+  height:400px;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+}
+.progressTrack{
+  width:100%;
+  height:35px;
+  background:rgba(255,255,255,0.3);
+  border-radius:20px;
+  overflow:hidden;
+}
+#bar{
+  height:100%;
+  width:0%;
+  transition:width 0.5s linear;
+}
+.infoText{
+  margin-top:15px;
+  font-size:22px;
+  font-weight:600;
+  text-align:center;
+}
+#percentView{
+  text-align:center;
+  font-size:20px;
+  margin-top:5px;
+}
+#dayLeft{
+  margin-top:20px;
+  text-align:center;
+  font-size:18px;
+}
+</style>
+</head>
+<body>
+<div class="wrapper">
+
+  <!-- LEFT SIDE -->
+  <div class="glass">
+      <div id="bigClock">00:00:00</div>
+      <div id="scheduleMorning" class="schedule"></div>
+      <div id="scheduleAfternoon" class="schedule"></div>
+  </div>
+
+  <!-- RIGHT SIDE -->
+  <div class="glass progressBox">
+      <div class="progressTrack"><div id="bar"></div></div>
+      <div id="cycleInfo" class="infoText"></div>
+      <div id="percentView"></div>
+      <div id="dayLeft"></div>
+  </div>
+
+</div>
+
+<script>
+/* CLOCK */
+function updateClock(){
+  let n=new Date();
+  let h=String(n.getHours()).padStart(2,"0");
+  let m=String(n.getMinutes()).padStart(2,"0");
+  let s=String(n.getSeconds()).padStart(2,"0");
+  document.getElementById("bigClock").textContent=`${h}:${m}:${s}`;
+  updateShift(h);
+  highlightLesson();
+  updateDayLeft();
+}
+setInterval(updateClock,1000);
+updateClock();
+
+/* SHIFT VISIBILITY */
+function updateShift(h){
+  let morning=document.getElementById("scheduleMorning").parentElement;
+  let afternoon=document.getElementById("scheduleAfternoon").parentElement;
+  if(h>=8 && h<13){
+    document.getElementById("scheduleMorning").style.display="block";
+    document.getElementById("scheduleAfternoon").style.display="none";
+  } else {
+    document.getElementById("scheduleMorning").style.display="none";
+    document.getElementById("scheduleAfternoon").style.display="block";
+  }
+}
+
+/* 45/5 CYCLE */
+let WORK=45*60;
+let BREAK=5*60;
+let CYCLE=WORK+BREAK;
+
+function secsNow(){
+  let t=new Date();
+  return t.getHours()*3600+t.getMinutes()*60+t.getSeconds();
+}
+
+function cycle(){
+  let sec=secsNow();
+  let pos=sec%CYCLE;
+  let working=pos<WORK;
+  let remain=working? WORK-pos : CYCLE-pos;
+  let percent=working? (pos/WORK*100) : ((CYCLE-pos)/BREAK*100);
+
+  let bar=document.getElementById("bar");
+  bar.style.width=percent+"%";
+  bar.style.background=working? "#00dd88" : "#ff2255";
+
+  let mm=Math.floor(remain/60);
+  let ss=String(remain%60).padStart(2,"0");
+
+  document.getElementById("cycleInfo").textContent=
+    working? `Ish vaqti — qolgan: ${mm}:${ss}` : `Tanaffus — qolgan: ${mm}:${ss}`;
+
+  document.getElementById("percentView").textContent=Math.floor(percent)+"%";
+}
+setInterval(cycle,300);
+cycle();
+
+/* LESSON GENERATOR */
+function makeLessons(startH,endH){
+  let h=startH,m=0,n=1;
+  let out="";
+  while(true){
+    let start=`${String(h).padStart(2,"0")}.${String(m).padStart(2,"0")}`;
+
+    let endMin=h*60+m+45;
+    let eh=Math.floor(endMin/60);
+    let em=endMin%60;
+    let end=`${String(eh).padStart(2,"0")}.${String(em).padStart(2,"0")}`;
+
+    if(eh>endH) break;
+
+    out+=`<div id="L${start.replace('.','')}">${n}-[${start}–${end}]</div>`;
+    n++;
+
+    let next=endMin+5;
+    h=Math.floor(next/60);
+    m=next%60;
+  }
+  return out;
+}
+
+document.getElementById("scheduleMorning").innerHTML=makeLessons(8,13);
+document.getElementById("scheduleAfternoon").innerHTML=makeLessons(13,17);
+
+/* LESSON HIGHLIGHT */
+function highlightLesson(){
+  let now=new Date();
+  let current=now.getHours()*60+now.getMinutes();
+
+  document.querySelectorAll('.schedule div').forEach(d=>{
+    d.classList.remove('highlight');
+    d.classList.remove('breaking');
+  });
+
+  function checkBlock(startH){
+    let h=startH,m=0;
+    while(true){
+      let st=h*60+m;
+      let en=st+45;
+      if(h>=13 && startH==8) return;
+      if(h>=17 && startH==13) return;
+
+      let blockId=`L${String(h).padStart(2,'0')}${String(m).padStart(2,'0')}`;
+      let el=document.getElementById(blockId);
+      if(!el) break;
+
+      if(current>=st && current<en) el.classList.add('highlight');
+      if(current>=en && current<en+5) el.classList.add('breaking');
+
+      let next=en+5;
+      h=Math.floor(next/60);
+      m=next%60;
+    }
+  }
+
+  checkBlock(8);
+  checkBlock(13);
+}
+
+/* DAY END REMAINING */
+function updateDayLeft(){
+  let n=new Date();
+  let h=n.getHours(),m=n.getMinutes(),s=n.getSeconds();
+  let now=h*3600+m*60+s;
+  let end1=13*3600;
+  let end2=17*3600+55*60;
+
+  let rem=0;
+  if(h>=8 && h<13) rem=end1-now;
+  else if(h>=13 && h<18) rem=end2-now;
+  else rem=0;
+
+  let hh=Math.floor(rem/3600);
+  let mm=Math.floor((rem%3600)/60);
+  let ss=rem%60;
+
+  document.getElementById("dayLeft").textContent =
+    rem>0? `Kunning tugashiga: ${hh} soat ${mm} daqiqa ${ss} soniya` : "";
+}
+</script>
+</body>
+</html>
